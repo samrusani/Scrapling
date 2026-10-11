@@ -1,4 +1,5 @@
 import re
+import warnings
 import pytest
 from unittest.mock import Mock
 
@@ -57,6 +58,24 @@ class TestSelectorAdvancedFeatures:
 
 class TestAdvancedSelectors:
     """Test advanced selector functionality"""
+
+    @pytest.mark.parametrize("as_bytes", [False, True], ids=["str", "bytes"])
+    @pytest.mark.parametrize("keep_comments", [False, True])
+    @pytest.mark.parametrize("keep_cdata", [False, True])
+    def test_initialization_without_deprecation_warning(
+        self, as_bytes: bool, keep_comments: bool, keep_cdata: bool
+    ) -> None:
+        """HTML parsing stays warning-free and preserves content and comment options."""
+        html = "<div><p>Ordinary text</p><!--control--><script><![CDATA[x < y]]></script></div>"
+        content = html.encode("utf-8") if as_bytes else html
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", DeprecationWarning)
+            page = Selector(content, keep_comments=keep_comments, keep_cdata=keep_cdata)
+
+        assert page.css("p::text").get() == "Ordinary text"
+        assert page.css("script::text").get() == "<![CDATA[x < y]]>"
+        assert len(page.xpath("//comment()")) == int(keep_comments)
 
     @pytest.fixture
     def complex_html(self):
